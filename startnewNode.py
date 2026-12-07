@@ -1,3 +1,4 @@
+import sys
 #!/usr/bin/env python3
 
 import subprocess
@@ -10,7 +11,7 @@ script_dir = os.path.dirname(os.path.abspath(__file__))
 newnode_path = os.path.join(script_dir, 'newNode.py')
 
 # Start newNode.py as a background process
-subprocess.Popen(['python3', newnode_path], 
+subprocess.Popen([sys.executable, newnode_path], 
                  stdout=subprocess.DEVNULL, 
                  stderr=subprocess.DEVNULL, 
                  start_new_session=True)

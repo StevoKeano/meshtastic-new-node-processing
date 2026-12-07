@@ -1,0 +1,11 @@
+meshtastic
+pyserial
+pynput
+pyfiglet
+bleak
+
+[linux]
+
+[windows]
+pywin32
+pygetwindow

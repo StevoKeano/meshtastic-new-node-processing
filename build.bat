@@ -1,11 +1,5 @@
-cd D:\dev\python\mesh
-d:
-
-pip uninstall K3ANO-NewNodes
-
-type nul > K3ANO_NewNodes\__init__.py
-
+@echo off
+cd /d "%~dp0"
+pip uninstall -y K3ANO-NewNodes
 python setup.py bdist_wheel
-
-pip install -e D:\dev\python\mesh
-
+pip install -e .
