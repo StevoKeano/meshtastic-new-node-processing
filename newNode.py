@@ -42,8 +42,8 @@ init()
 ############################################################################################################
 yourInviteString = "https://discord.gg/cpDFj345"  # Update this or you'll be sending MY NAME to everyone!
 welcomeMsg = f"Welcome to the mesh! Join us on the AustinMesh discord chat: {yourInviteString}"
-NODE_FILE = os.path.join(os.path.dirname(__file__), "nodes.txt")
-LOG_FILE = os.path.join(os.path.dirname(__file__), "traceroute_log.txt")
+NODE_FILE = os.path.join(os.path.dirname(__file__), "K3ANO_NewNodes", "nodes.txt")
+LOG_FILE = os.path.join(os.path.dirname(__file__), "K3ANO_NewNodes", "traceroute_log.txt")
 sleepSeconds = 60
 port = ""
 python_executable = sys.executable
@@ -54,11 +54,17 @@ current_window_title = ""
 
 PYGETWINDOW_AVAILABLE = False
 XLIB_AVAILABLE = False
+WINSOUND_AVAILABLE = False
 
 if platform.system() == "Windows":
     try:
         import pygetwindow as gw
         PYGETWINDOW_AVAILABLE = True
+    except ImportError:
+        pass
+    try:
+        import winsound
+        WINSOUND_AVAILABLE = True
     except ImportError:
         pass
 elif platform.system() == "Linux":
@@ -89,6 +95,7 @@ def parse_arguments():
         action="store_true",
         help="Output only new nodes found since this run began, including traceroute status",
     )
+    parser.add_argument("--q", action="store_true", help="Quiet mode: run without audible new-node beeps")
 
     args = parser.parse_args()
 
@@ -96,6 +103,7 @@ def parse_arguments():
     verbose = bool(args.v)
     useSettingsMsg = bool(args.m)
     showNewNodes = bool(args.nn)
+    quiet = bool(args.q)
 
     if args.p:
         connection_type, connection_value = args.p
@@ -107,7 +115,7 @@ def parse_arguments():
             print(f"Invalid connection type: {connection_type}")
             sys.exit(1)
 
-    return parsed_port, verbose, useSettingsMsg, showNewNodes
+    return parsed_port, verbose, useSettingsMsg, showNewNodes, quiet
 
 
 def vprint(verbose, *args, **kwargs):
@@ -122,6 +130,30 @@ def run_with_verbosity(verbose, func, *args, **kwargs):
         return func(*args, **kwargs)
     with contextlib.redirect_stdout(io.StringIO()):
         return func(*args, **kwargs)
+
+
+def play_new_node_beep(quiet=False):
+    """Play an audible triple-beep ('deet deet deet') unless --q is set."""
+    if quiet:
+        return
+
+    def _beep_worker():
+        try:
+            if WINSOUND_AVAILABLE:
+                for i in range(3):
+                    winsound.Beep(1400, 85)
+                    if i < 2:
+                        time.sleep(0.05)
+            else:
+                for i in range(3):
+                    sys.stdout.write("\a")
+                    sys.stdout.flush()
+                    if i < 2:
+                        time.sleep(0.12)
+        except Exception:
+            pass
+
+    threading.Thread(target=_beep_worker, daemon=True).start()
 
 
 def get_python_command():
@@ -359,9 +391,10 @@ async def main():
 
     threading.Thread(target=update_window_title, daemon=True).start()
 
-    port, verbose, useSettingsMsg, showNewNodes = parse_arguments()
+    port, verbose, useSettingsMsg, showNewNodes, quiet = parse_arguments()
     vprint(verbose, f"Port: {port}")
     vprint(verbose, f"Verbose: {verbose}")
+    vprint(verbose, f"Quiet: {quiet}")
 
     sleep_seconds = sleepSeconds
     session_started_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -471,6 +504,7 @@ async def main():
                             vprint(verbose, f"{Fore.YELLOW}Skipping node {node_id} as it's already in the traceroute log.")
                         elif node_id not in existing_nodes:
                             vprint(verbose, f"New node detected: {node_id}")
+                            play_new_node_beep(quiet)
                             traceroute_successful = bool(
                                 run_with_verbosity(verbose, issue_traceroute, node_id, connection_string)
                             )
@@ -487,7 +521,6 @@ async def main():
                             }
                             session_new_nodes.append(entry)
 
-                            # If neither --v nor --nn is passed, print a single-line notice when discovered
                             if not verbose and not showNewNodes:
                                 print(format_new_node_line(entry))
                     else:

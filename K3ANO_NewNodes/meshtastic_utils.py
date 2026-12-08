@@ -169,19 +169,14 @@ python_executable = sys.executable  # Ensure this is set correctly
 def issue_traceroute(node_id, connection_string):
     """Run traceroute on the new node and log the output."""
     try:
-        # Prepare the command with the connection string
-        if connection_string.startswith('--host'):
-            parts = connection_string.split()
-            protocol = parts[0]
-            ip = parts[1]
-            command = [python_executable, '-m', 'meshtastic', protocol, ip, '--traceroute', node_id]  # remote IP
-        else:
-            command = [python_executable, '-m', 'meshtastic', '--traceroute', node_id]  # USB Port
+        # Pass the exact connection flags (--port COM3, --host IP, or --ble ADDR)
+        conn_args = connection_string.split()
+        command = [python_executable, '-m', 'meshtastic'] + conn_args + ['--traceroute', node_id]
 
         print(f'Sending traceroute request to {node_id} (this could take a while)')
 
-        # Run the traceroute command
-        result = subprocess.run(command, check=True, capture_output=True, text=True)
+        # Run the traceroute command with a 45-second timeout
+        result = subprocess.run(command, check=True, capture_output=True, text=True, timeout=45)
 
         # Extract the relevant traceroute line
         traceroute_line = None
@@ -192,35 +187,41 @@ def issue_traceroute(node_id, connection_string):
 
         # If we found a valid traceroute line, log it
         if traceroute_line:
-            timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')  # Get the current date and time
+            timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
             log_entry = f"{timestamp} - Traceroute output for {node_id}: {traceroute_line}"
-            print(log_entry)  # Print to the screen
+            print(log_entry)
             with open(LOG_FILE, 'a') as log_file:
-                log_file.write(f"{log_entry}\n")  # Log the entry with timestamp
-            return True  # Indicate success
+                log_file.write(f"{log_entry}\n")
+            return True
         else:
             print(f"No valid traceroute output for {node_id}.")
             with open(LOG_FILE, 'a') as log_file:
-                log_file.write(f"No valid traceroute output for {node_id}.\n")  # Log the entry
-            return False  # Indicate failure
+                log_file.write(f"No valid traceroute output for {node_id}.\n")
+            return False
+
+    except subprocess.TimeoutExpired:
+        timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+        error_message = f"{timestamp} - {node_id} Traceroute timed out after 45 seconds."
+        print(error_message)
+        with open(LOG_FILE, 'a') as log_file:
+            log_file.write(f"{error_message}\n")
+        return False
 
     except subprocess.CalledProcessError as e:
-        # Log the error message in the specified format with timestamp
-        timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')  # Get the current date and time
+        timestamp = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         error_message = f"{timestamp} - {node_id} {e.stderr.strip()}"
-        print(f"Error running traceroute for {node_id}: {error_message}")  # Print the error output
+        print(f"Error running traceroute for {node_id}: {error_message}")
         with open(LOG_FILE, 'a') as log_file:
-            log_file.write(f"{error_message}\n")  # Log the error message with timestamp
-        return False  # Indicate failure
+            log_file.write(f"{error_message}\n")
+        return False
 
     except FileNotFoundError:
         print(f"The specified Python executable was not found: {python_executable}")
-        return False  # Indicate failure
+        return False
 
     except Exception as e:
         print(f"An unexpected error occurred while running traceroute for {node_id}: {str(e)}")
-        return False  # Indicate failure
-
+        return False
 
 
 def find_meshtastic_port():
